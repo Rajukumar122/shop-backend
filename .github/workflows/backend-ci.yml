@@ -33,12 +33,9 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Grant execute permission for Maven Wrapper
-        run: chmod +x ${{ matrix.service }}/mvnw
-
       - name: Build, Test & Package JAR
         working-directory: ${{ matrix.service }}
-        run: ./mvnw -B package -Dtest='!*ApplicationTests' -DfailIfNoTests=false
+        run: mvn -B package -Dtest='!*ApplicationTests' -DfailIfNoTests=false
 
       - name: Upload Service JAR Artifact
         uses: actions/upload-artifact@v4
