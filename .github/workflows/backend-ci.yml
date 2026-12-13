@@ -36,6 +36,16 @@ jobs:
       - name: Grant execute permission for Maven Wrapper
         run: chmod +x ${{ matrix.service }}/mvnw
 
-      - name: Compile & Run Unit Tests
+      - name: Build, Test & Package JAR
         working-directory: ${{ matrix.service }}
-        run: ./mvnw -B test -Dtest='!*ApplicationTests' -DfailIfNoTests=false
+        run: ./mvnw -B package -Dtest='!*ApplicationTests' -DfailIfNoTests=false
+
+      - name: Upload Service JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.service }}-jar
+          path: |
+            ${{ matrix.service }}/target/*.jar
+            !${{ matrix.service }}/target/*.jar.original
+          if-no-files-found: error
+          retention-days: 14
