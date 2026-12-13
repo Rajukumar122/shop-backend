@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Batch Orchestrator Dashboard - MaithilArt</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Toastify Notifications -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    code, pre { font-family: 'JetBrains Mono', monospace; }
+    .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .tab-active { border-bottom: 2px solid #38bdf8; color: #38bdf8; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50 px-6 py-3.5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="h-9 w-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+        <i data-lucide="layers" class="w-5 h-5 text-white"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-base tracking-tight text-white flex items-center gap-2">
+          MaithilArt Batch Engine
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-sky-950 text-sky-400 border border-sky-800">v1.0.0</span>
+        </h1>
+        <p class="text-xs text-slate-400">Universal Multi-DB & Multi-Schema Batch Orchestrator</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-4">
+      <div id="backend-status" class="flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-emerald-950/80 text-emerald-400 border border-emerald-800">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Backend Live (:8085)
+      </div>
+      <a href="/swagger-ui.html" target="_blank" class="text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+        <i data-lucide="file-code-2" class="w-3.5 h-3.5"></i>
+        Swagger API
+      </a>
+    </div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <nav class="bg-slate-900 border-b border-slate-800 px-6 flex gap-6 text-sm overflow-x-auto">
+    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 px-1 text-slate-400 hover:text-slate-200 transition tab-active flex items-center gap-2">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Jobs Explorer
+    </button>
+    <button onclick="switchTab('query-creator')" id="tab-query-creator" class="py-3 px-1 text-slate-400 hover:text-slate-200 transition flex items-center gap-2">
+      <i data-lucide="database" class="w-4 h-4"></i> Create Query Job
+    </button>
+    <button onclick="switchTab('bean-creator')" id="tab-bean-creator" class="py-3 px-1 text-slate-400 hover:text-slate-200 transition flex items-center gap-2">
+      <i data-lucide="webhook" class="w-4 h-4"></i> Create Bean Job
+    </button>
+    <button onclick="switchTab('executions')" id="tab-executions" class="py-3 px-1 text-slate-400 hover:text-slate-200 transition flex items-center gap-2">
+      <i data-lucide="history" class="w-4 h-4"></i> Execution History
+    </button>
+    <button onclick="switchTab('datasources')" id="tab-datasources" class="py-3 px-1 text-slate-400 hover:text-slate-200 transition flex items-center gap-2">
+      <i data-lucide="server" class="w-4 h-4"></i> Multi-DB Registry
+    </button>
+  </nav>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+
+    <!-- 1. DASHBOARD / JOBS EXPLORER -->
+    <section id="view-dashboard" class="space-y-6">
+      <!-- STATS KPI CARDS -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="glass p-4 rounded-xl flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-400 uppercase font-semibold">Total Jobs</p>
+            <h3 id="stat-total-jobs" class="text-2xl font-bold text-white mt-1">0</h3>
+          </div>
+          <div class="p-3 bg-sky-500/10 text-sky-400 rounded-lg"><i data-lucide="briefcase" class="w-6 h-6"></i></div>
+        </div>
+        <div class="glass p-4 rounded-xl flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-400 uppercase font-semibold">Query Jobs</p>
+            <h3 id="stat-query-jobs" class="text-2xl font-bold text-emerald-400 mt-1">0</h3>
+          </div>
+          <div class="p-3 bg-emerald-500/10 text-emerald-400 rounded-lg"><i data-lucide="database" class="w-6 h-6"></i></div>
+        </div>
+        <div class="glass p-4 rounded-xl flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-400 uppercase font-semibold">Bean Jobs</p>
+            <h3 id="stat-bean-jobs" class="text-2xl font-bold text-purple-400 mt-1">0</h3>
+          </div>
+          <div class="p-3 bg-purple-500/10 text-purple-400 rounded-lg"><i data-lucide="webhook" class="w-6 h-6"></i></div>
+        </div>
+        <div class="glass p-4 rounded-xl flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-400 uppercase font-semibold">Active Schedulers</p>
+            <h3 id="stat-active-schedules" class="text-2xl font-bold text-amber-400 mt-1">0</h3>
+          </div>
+          <div class="p-3 bg-amber-500/10 text-amber-400 rounded-lg"><i data-lucide="clock" class="w-6 h-6"></i></div>
+        </div>
+      </div>
+
+      <!-- FILTER & ACTIONS BAR -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input id="search-jobs" oninput="loadJobs()" type="text" placeholder="Search job code, name..." 
+                   class="bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 w-64">
+          </div>
+          <select id="filter-job-type" onchange="loadJobs()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none">
+            <option value="">All Job Types</option>
+            <option value="QUERY_JOB">QUERY_JOB</option>
+            <option value="BEAN_JOB">BEAN_JOB</option>
+          </select>
+        </div>
+        <button onclick="loadJobs()" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg flex items-center gap-1.5 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+        </button>
+      </div>
+
+      <!-- JOBS TABLE -->
+      <div class="glass rounded-xl overflow-hidden border border-slate-800 shadow-xl">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px] font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-3 px-4">Job Code & Name</th>
+                <th class="py-3 px-4">Type</th>
+                <th class="py-3 px-4">Target Schema / Endpoint</th>
+                <th class="py-3 px-4">Verification</th>
+                <th class="py-3 px-4">Schedule</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="jobs-table-body" class="divide-y divide-slate-800">
+              <tr>
+                <td colspan="7" class="py-8 text-center text-slate-500">Loading jobs...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. CREATE / EDIT QUERY JOB (WITH VERIFY & PREVIEW ENGINE) -->
+    <section id="view-query-creator" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 id="q-form-title" class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="database" class="w-5 h-5 text-sky-400"></i> Create Query Job
+          </h2>
+          <p id="q-form-subtitle" class="text-xs text-slate-400">Define query with ?1, ?2 placeholders, bind input parameters, and dry-run verify against DB schema.</p>
+        </div>
+        <button id="q-cancel-edit-btn" type="button" onclick="cancelEdit('query')" class="hidden px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i> Cancel Edit
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- FORM LEFT (7 COLS) -->
+        <div class="lg:col-span-7 glass p-5 rounded-xl space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Job Code *</label>
+              <input id="q-job-code" type="text" placeholder="e.g. ARCHIVE_STALE_ORDERS" 
+                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none uppercase">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Job Name *</label>
+              <input id="q-job-name" type="text" placeholder="e.g. Cancel Unpaid Expired Orders" 
+                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- MULTI-DB & MULTI-SCHEMA SELECTION -->
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Datasource Mode *</label>
+              <select id="q-datasource-mode" onchange="toggleDatasourceOptions()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                <option value="SAME_DB_DIFFERENT_SCHEMA">SAME_DB_DIFFERENT_SCHEMA (Current Setup)</option>
+                <option value="PRIMARY_DB">PRIMARY_DB (Batch Schema)</option>
+                <option value="EXTERNAL_DB">EXTERNAL_DB (Separate Database)</option>
+              </select>
+            </div>
+            <div id="wrapper-target-schema">
+              <label class="block text-xs font-medium text-slate-300 mb-1">Target Schema</label>
+              <input id="q-target-schema" type="text" placeholder="e.g. order_schema, product_schema" value="order_schema"
+                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+            </div>
+            <div id="wrapper-external-db" class="hidden col-span-2">
+              <label class="block text-xs font-medium text-slate-300 mb-1">Select External Database</label>
+              <select id="q-external-db" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                <option value="">-- Select Registered External DB --</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- RAW QUERY SQL INPUT -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-medium text-slate-300">Raw Query SQL with Positional Placeholders (?1, ?2...)</label>
+              <button onclick="insertSampleQuery()" type="button" class="text-[11px] text-sky-400 hover:underline">Insert Sample SQL</button>
+            </div>
+            <textarea id="q-raw-sql" rows="4" 
+                      placeholder="UPDATE orders SET order_status = ?1 WHERE order_status = ?2 AND amount > ?3 AND created_at < ?4;" 
+                      class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-xs text-emerald-400 font-mono focus:border-sky-500 focus:outline-none"></textarea>
+          </div>
+
+          <!-- POSITIONAL PARAMETERS BUILDER -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-medium text-slate-300">Parameters Binding (?1, ?2, ?3...)</label>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] text-slate-400">Quick insert:</span>
+                <button type="button" onclick="appendMacro('{{yesterday}}')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 text-[10px] font-mono">{{yesterday}}</button>
+                <button type="button" onclick="appendMacro('{{today}}')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 text-[10px] font-mono">{{today}}</button>
+                <button type="button" onclick="appendMacro('{{now}}')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 text-[10px] font-mono">{{now}}</button>
+                <button type="button" onclick="addQueryParamRow()" class="ml-2 px-2 py-0.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-medium flex items-center gap-1">
+                  <i data-lucide="plus" class="w-3 h-3"></i> Add ?Param
+                </button>
+              </div>
+            </div>
+            <div id="query-params-container" class="space-y-2">
+              <!-- Dynamically populated rows -->
+            </div>
+          </div>
+
+          <!-- OPERATIONAL CONTROLS -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-300 mb-1">Query Type</label>
+              <select id="q-query-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+                <option value="BATCH_UPDATE">BATCH_UPDATE</option>
+                <option value="SELECT_EXPORT">SELECT_EXPORT</option>
+                <option value="DATA_TRANSFER">DATA_TRANSFER</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Status</label>
+              <select id="q-status" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="INACTIVE">INACTIVE</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Timeout (s)</label>
+              <input id="q-timeout-seconds" type="number" min="1" value="300" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Retries</label>
+              <input id="q-retry-limit" type="number" min="0" value="3" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Chunk Size</label>
+              <input id="q-chunk-size" type="number" min="1" value="500" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-medium text-slate-300 mb-1">Description (Optional)</label>
+              <input id="q-description" type="text" placeholder="Short summary of what this job does..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- CONTROLS & SUBMIT -->
+          <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+            <button type="button" onclick="verifyQueryPreview()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-lg shadow-indigo-600/20 transition">
+              <i data-lucide="check-circle" class="w-4 h-4"></i> Verify & Preview Query
+            </button>
+            <button id="q-save-btn" type="button" onclick="saveQueryJob()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-lg shadow-emerald-600/20 transition">
+              <i data-lucide="save" class="w-4 h-4"></i> <span id="q-save-btn-text">Save Query Job</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- RIGHT PREVIEW PANEL (5 COLS) -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="glass p-5 rounded-xl space-y-4 border border-slate-800">
+            <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
+              Live Query Compilation & Verification
+              <span id="preview-badge" class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400">Awaiting Check</span>
+            </h3>
+
+            <!-- COMPILED SQL PREVIEW -->
+            <div>
+              <p class="text-[11px] text-slate-400 mb-1">Processed SQL (Ready for DB execution):</p>
+              <pre id="preview-processed-sql" class="p-3 bg-slate-900 border border-slate-800 rounded-lg text-xs text-sky-300 whitespace-pre-wrap break-all min-h-[90px]">Click 'Verify & Preview Query' to compile ?1, ?2 values...</pre>
+            </div>
+
+            <!-- EXECUTION PLAN / VERIFICATION MESSAGE -->
+            <div>
+              <p class="text-[11px] text-slate-400 mb-1">Database Verification Result / Plan:</p>
+              <div id="preview-verification-msg" class="p-3 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-300 font-mono whitespace-pre-wrap min-h-[120px] max-h-60 overflow-y-auto">
+                No verification run yet.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CREATE / EDIT BEAN JOB -->
+    <section id="view-bean-creator" class="hidden space-y-6">
+      <div class="max-w-2xl mx-auto glass p-6 rounded-xl space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="b-form-title" class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="webhook" class="w-5 h-5 text-purple-400"></i> Create Bean / Webhook Job
+            </h2>
+            <p id="b-form-subtitle" class="text-xs text-slate-400">Execute remote microservice tasks without heavy batch dependencies, or local Spring beans via reflection.</p>
+          </div>
+          <button id="b-cancel-edit-btn" type="button" onclick="cancelEdit('bean')" class="hidden px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg flex items-center gap-1.5 transition">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i> Cancel Edit
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Job Code *</label>
+            <input id="b-job-code" type="text" placeholder="e.g. SYNC_INVENTORY_STOCK" 
+                   class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none uppercase">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Job Name *</label>
+            <input id="b-job-name" type="text" placeholder="e.g. Warehouse Inventory Sync" 
+                   class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Execution Mode</label>
+          <select id="b-execution-mode" onchange="toggleBeanMode()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+            <option value="REMOTE_HTTP">REMOTE_HTTP (Calls other microservice Webhook / REST endpoint)</option>
+            <option value="INTERNAL">INTERNAL (Invokes Spring Bean inside batch-service)</option>
+          </select>
+        </div>
+
+        <!-- REMOTE HTTP FIELDS -->
+        <div id="wrapper-bean-remote" class="space-y-4">
+          <div class="grid grid-cols-4 gap-3">
+            <div class="col-span-1">
+              <label class="block text-xs font-medium text-slate-300 mb-1">HTTP Method</label>
+              <select id="b-http-method" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="GET">GET</option>
+              </select>
+            </div>
+            <div class="col-span-3">
+              <label class="block text-xs font-medium text-slate-300 mb-1">Target Endpoint URL *</label>
+              <input id="b-target-endpoint" type="text" placeholder="http://localhost:8081/api/v1/inventory/batch-sync" 
+                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERNAL BEAN FIELDS -->
+        <div id="wrapper-bean-internal" class="hidden grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Bean Name *</label>
+            <input id="b-bean-name" type="text" placeholder="sampleBatchTasks" 
+                   class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Method Name *</label>
+            <input id="b-method-name" type="text" placeholder="archiveExpiredCoupons" 
+                   class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+          </div>
+        </div>
+
+        <!-- DEFAULT JSON PARAMETERS -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Default Parameters (JSON format)</label>
+          <textarea id="b-params-json" rows="3" placeholder='{"warehouseId": "WH-NORTH-01", "batchDate": "{{today}}"}'
+                    class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-xs text-purple-300 font-mono focus:border-sky-500 focus:outline-none"></textarea>
+        </div>
+
+        <!-- OPERATIONAL CONTROLS -->
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Status</label>
+            <select id="b-status" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="INACTIVE">INACTIVE</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Timeout (s)</label>
+            <input id="b-timeout-seconds" type="number" min="1" value="300" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Retries</label>
+            <input id="b-retry-limit" type="number" min="0" value="3" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-sky-500 focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Description (Optional)</label>
+          <input id="b-description" type="text" placeholder="Short summary of what this job does..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none">
+        </div>
+
+        <button id="b-save-btn" type="button" onclick="saveBeanJob()" class="w-full py-2.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 shadow-lg shadow-purple-600/20 transition">
+          <i data-lucide="save" class="w-4 h-4"></i> <span id="b-save-btn-text">Save Bean Job</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 4. EXECUTION HISTORY & STEP METRICS -->
+    <section id="view-executions" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="history" class="w-5 h-5 text-sky-400"></i> Execution History & Step Metrics
+          </h2>
+          <p class="text-xs text-slate-400">Track execution duration, reads, writes, skips, and inspection logs.</p>
+        </div>
+        <button onclick="loadExecutions()" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg flex items-center gap-1.5 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+        </button>
+      </div>
+
+      <div class="glass rounded-xl overflow-hidden border border-slate-800 shadow-xl">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px] font-semibold border-b border-slate-800">
+              <tr>
+                <th class="py-3 px-4">Execution ID</th>
+                <th class="py-3 px-4">Job Code</th>
+                <th class="py-3 px-4">Trigger</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4">Duration</th>
+                <th class="py-3 px-4">Executed By</th>
+                <th class="py-3 px-4">Started At</th>
+                <th class="py-3 px-4 text-right">Details</th>
+              </tr>
+            </thead>
+            <tbody id="executions-table-body" class="divide-y divide-slate-800">
+              <tr>
+                <td colspan="8" class="py-8 text-center text-slate-500">Loading executions...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. MULTI-DB REGISTRY -->
+    <section id="view-datasources" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="server" class="w-5 h-5 text-indigo-400"></i> External Database Registry
+          </h2>
+          <p class="text-xs text-slate-400">Register and test connection pools for external microservice databases (PostgreSQL, MySQL).</p>
+        </div>
+        <button onclick="openNewDatasourceModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i> Add Database
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="datasources-cards-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODALS -->
+
+  <!-- 1. SCHEDULE MODAL -->
+  <div id="modal-schedule" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass w-full max-w-md p-6 rounded-2xl border border-slate-700 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i> Configure Dynamic Schedule
+        </h3>
+        <button onclick="closeModal('modal-schedule')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input type="hidden" id="sched-job-id">
+      
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Cron Expression *</label>
+        <input id="sched-cron" type="text" placeholder="0 0 2 * * ?" 
+               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-amber-400 focus:outline-none">
+        <div class="flex gap-2 mt-1.5 flex-wrap">
+          <button type="button" onclick="setPresetCron('0 */5 * * * ?')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 hover:text-white">Every 5m</button>
+          <button type="button" onclick="setPresetCron('0 0 * * * ?')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 hover:text-white">Every 1hr</button>
+          <button type="button" onclick="setPresetCron('0 0 2 * * ?')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 hover:text-white">Daily 2 AM</button>
+          <button type="button" onclick="setPresetCron('0 0 0 ? * SUN')" class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-400 hover:text-white">Weekly Sun</button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">Timezone</label>
+        <select id="sched-timezone" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+          <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+          <option value="UTC">UTC</option>
+          <option value="America/New_York">America/New_York (EST)</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <input type="checkbox" id="sched-enabled" checked class="rounded border-slate-700 text-sky-500 focus:ring-0">
+        <label for="sched-enabled" class="text-xs text-slate-300 font-medium">Enable Immediately</label>
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
+        <button onclick="closeModal('modal-schedule')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg">Cancel</button>
+        <button onclick="submitSchedule()" class="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold rounded-lg">Save Schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. EXECUTION DETAIL MODAL -->
+  <div id="modal-exec-detail" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass w-full max-w-2xl p-6 rounded-2xl border border-slate-700 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 id="exec-modal-title" class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="activity" class="w-4 h-4 text-sky-400"></i> Execution Breakdown
+        </h3>
+        <button onclick="closeModal('modal-exec-detail')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div id="exec-detail-content" class="space-y-4 text-xs">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ADD DATASOURCE MODAL -->
+  <div id="modal-new-ds" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass w-full max-w-lg p-6 rounded-2xl border border-slate-700 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="server" class="w-4 h-4 text-indigo-400"></i> Register External Database
+        </h3>
+        <button onclick="closeModal('modal-new-ds')" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Code *</label>
+          <input id="ds-code" type="text" placeholder="ORDER_DB_PROD" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs uppercase text-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Display Name *</label>
+          <input id="ds-name" type="text" placeholder="Order Production DB" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-300 mb-1">JDBC URL *</label>
+        <input id="ds-url" type="text" placeholder="jdbc:postgresql://host:5432/order_db" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none font-mono">
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Username *</label>
+          <input id="ds-user" type="text" placeholder="postgres" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Password *</label>
+          <input id="ds-pass" type="password" placeholder="••••••••" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Driver Class</label>
+          <select id="ds-driver" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+            <option value="org.postgresql.Driver">PostgreSQL (org.postgresql.Driver)</option>
+            <option value="com.mysql.cj.jdbc.Driver">MySQL (com.mysql.cj.jdbc.Driver)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Default Schema</label>
+          <input id="ds-schema" type="text" placeholder="public" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
+        <button onclick="closeModal('modal-new-ds')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg">Cancel</button>
+        <button onclick="saveDatasource()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg">Register & Test</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT APP LOGIC -->
+  <script>
+    const API_BASE = window.location.origin; // Same origin when served by Spring Boot
+
+    let queryParamsCount = 0;
+    let editingQueryJobId = null;
+    let editingBeanJobId = null;
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadJobs();
+      loadDataSourcesDropdown();
+      checkBackendHealth();
+    });
+
+    function showToast(msg, isError = false) {
+      Toastify({
+        text: msg,
+        duration: 3500,
+        gravity: "top",
+        position: "right",
+        style: {
+          background: isError ? "linear-gradient(to right, #e11d48, #be123c)" : "linear-gradient(to right, #0ea5e9, #2563eb)",
+          borderRadius: "8px",
+          fontSize: "13px"
+        }
+      }).showToast();
+    }
+
+    async function checkBackendHealth() {
+      try {
+        const res = await fetch(`${API_BASE}/actuator/health`);
+        const statusEl = document.getElementById('backend-status');
+        if (res.ok) {
+          statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Backend Live (:8085)`;
+          statusEl.className = "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-emerald-950/80 text-emerald-400 border border-emerald-800";
+        }
+      } catch (e) {
+        const statusEl = document.getElementById('backend-status');
+        statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> Disconnected`;
+        statusEl.className = "flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-rose-950/80 text-rose-400 border border-rose-800";
+      }
+    }
+
+    // Tab Switching
+    function switchTab(tab, options = {}) {
+      if (tab === 'query-creator' && !options.preserveEdit) {
+        resetQueryForm();
+      }
+      if (tab === 'bean-creator' && !options.preserveEdit) {
+        resetBeanForm();
+      }
+
+      ['dashboard', 'query-creator', 'bean-creator', 'executions', 'datasources'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        document.getElementById(`tab-${t}`).classList.remove('tab-active');
+      });
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      document.getElementById(`tab-${tab}`).classList.add('tab-active');
+
+      if (tab === 'dashboard') loadJobs();
+      if (tab === 'executions') loadExecutions();
+      if (tab === 'datasources') loadDataSources();
+      lucide.createIcons();
+    }
+
+    // 1. QUERY PARAMS DYNAMIC BUILDER
+    function addQueryParamRow(defaultVal = '') {
+      queryParamsCount++;
+      const rowId = queryParamsCount;
+      const container = document.getElementById('query-params-container');
+      const row = document.createElement('div');
+      row.id = `q-param-row-${rowId}`;
+      row.className = "flex items-center gap-2 bg-slate-900/60 p-2 rounded-lg border border-slate-800";
+      row.innerHTML = `
+        <span class="w-8 text-center text-xs font-mono font-bold text-sky-400">?${rowId}</span>
+        <input type="text" id="q-param-val-${rowId}" placeholder="Parameter value (e.g. CANCELLED, 500, {{yesterday}})" 
+               class="flex-1 bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none">
+        <button type="button" onclick="removeQueryParamRow(${rowId})" class="text-slate-500 hover:text-rose-400 p-1">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+      container.appendChild(row);
+      document.getElementById(`q-param-val-${rowId}`).value = defaultVal != null ? String(defaultVal) : '';
+      lucide.createIcons();
+    }
+
+    function resetQueryForm() {
+      editingQueryJobId = null;
+      document.getElementById('q-form-title').innerHTML = `<i data-lucide="database" class="w-5 h-5 text-sky-400"></i> Create Query Job`;
+      document.getElementById('q-form-subtitle').innerText = 'Define query with ?1, ?2 placeholders, bind input parameters, and dry-run verify against DB schema.';
+      document.getElementById('q-save-btn-text').innerText = 'Save Query Job';
+      document.getElementById('q-cancel-edit-btn').classList.add('hidden');
+
+      document.getElementById('q-job-code').value = '';
+      document.getElementById('q-job-name').value = '';
+      document.getElementById('q-datasource-mode').value = 'SAME_DB_DIFFERENT_SCHEMA';
+      document.getElementById('q-target-schema').value = 'order_schema';
+      document.getElementById('q-external-db').value = '';
+      document.getElementById('q-raw-sql').value = '';
+      document.getElementById('q-query-type').value = 'BATCH_UPDATE';
+      document.getElementById('q-status').value = 'ACTIVE';
+      document.getElementById('q-chunk-size').value = '500';
+      document.getElementById('q-timeout-seconds').value = '300';
+      document.getElementById('q-retry-limit').value = '3';
+      document.getElementById('q-description').value = '';
+      toggleDatasourceOptions();
+
+      document.getElementById('query-params-container').innerHTML = '';
+      queryParamsCount = 0;
+
+      const badge = document.getElementById('preview-badge');
+      badge.innerText = 'Awaiting Check';
+      badge.className = 'px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400';
+      document.getElementById('preview-processed-sql').innerText = "Click 'Verify & Preview Query' to compile ?1, ?2 values...";
+      document.getElementById('preview-verification-msg').innerText = 'No verification run yet.';
+      lucide.createIcons();
+    }
+
+    function resetBeanForm() {
+      editingBeanJobId = null;
+      document.getElementById('b-form-title').innerHTML = `<i data-lucide="webhook" class="w-5 h-5 text-purple-400"></i> Create Bean / Webhook Job`;
+      document.getElementById('b-form-subtitle').innerText = 'Execute remote microservice tasks without heavy batch dependencies, or local Spring beans via reflection.';
+      document.getElementById('b-save-btn-text').innerText = 'Save Bean Job';
+      document.getElementById('b-cancel-edit-btn').classList.add('hidden');
+
+      document.getElementById('b-job-code').value = '';
+      document.getElementById('b-job-name').value = '';
+      document.getElementById('b-execution-mode').value = 'REMOTE_HTTP';
+      document.getElementById('b-http-method').value = 'POST';
+      document.getElementById('b-target-endpoint').value = '';
+      document.getElementById('b-bean-name').value = '';
+      document.getElementById('b-method-name').value = '';
+      document.getElementById('b-params-json').value = '';
+      document.getElementById('b-status').value = 'ACTIVE';
+      document.getElementById('b-timeout-seconds').value = '300';
+      document.getElementById('b-retry-limit').value = '3';
+      document.getElementById('b-description').value = '';
+      toggleBeanMode();
+      lucide.createIcons();
+    }
+
+    function cancelEdit(type) {
+      if (type === 'query') resetQueryForm();
+      if (type === 'bean') resetBeanForm();
+      switchTab('dashboard');
+    }
+
+    function removeQueryParamRow(id) {
+      const el = document.getElementById(`q-param-row-${id}`);
+      if (el) el.remove();
+    }
+
+    function appendMacro(macro) {
+      const lastInput = document.getElementById(`q-param-val-${queryParamsCount}`);
+      if (lastInput) {
+        lastInput.value = macro;
+      } else {
+        addQueryParamRow(macro);
+      }
+    }
+
+    function insertSampleQuery() {
+      document.getElementById('q-job-code').value = 'CANCEL_STALE_ORDERS';
+      document.getElementById('q-job-name').value = 'Cancel Expired Unpaid Orders';
+      document.getElementById('q-target-schema').value = 'order_schema';
+      document.getElementById('q-raw-sql').value = 'UPDATE orders SET order_status = ?1 WHERE order_status = ?2 AND amount > ?3 AND created_at < ?4;';
+      
+      const container = document.getElementById('query-params-container');
+      container.innerHTML = '';
+      queryParamsCount = 0;
+      addQueryParamRow('CANCELLED');
+      addQueryParamRow('PENDING');
+      addQueryParamRow('100');
+      addQueryParamRow('{{yesterday}}');
+      showToast("Sample SQL & Parameters loaded!");
+    }
+
+    function getCollectedQueryParams() {
+      const params = [];
+      for (let i = 1; i <= queryParamsCount; i++) {
+        const inp = document.getElementById(`q-param-val-${i}`);
+        if (inp) {
+          params.push(inp.value.trim());
+        }
+      }
+      return params;
+    }
+
+    function toggleDatasourceOptions() {
+      const mode = document.getElementById('q-datasource-mode').value;
+      const schemaWrap = document.getElementById('wrapper-target-schema');
+      const extWrap = document.getElementById('wrapper-external-db');
+
+      if (mode === 'EXTERNAL_DB') {
+        schemaWrap.classList.remove('hidden');
+        extWrap.classList.remove('hidden');
+      } else if (mode === 'SAME_DB_DIFFERENT_SCHEMA') {
+        schemaWrap.classList.remove('hidden');
+        extWrap.classList.add('hidden');
+      } else {
+        schemaWrap.classList.add('hidden');
+        extWrap.classList.add('hidden');
+      }
+    }
+
+    // 2. VERIFY & PREVIEW QUERY
+    async function verifyQueryPreview() {
+      const rawSql = document.getElementById('q-raw-sql').value.trim();
+      if (!rawSql) {
+        showToast("Please enter Raw Query SQL first", true);
+        return;
+      }
+
+      const params = getCollectedQueryParams();
+      const mode = document.getElementById('q-datasource-mode').value;
+      const targetSchema = document.getElementById('q-target-schema').value.trim();
+      const extDbId = document.getElementById('q-external-db').value;
+
+      const payload = {
+        rawQuerySql: rawSql,
+        positionalParameters: params,
+        datasourceMode: mode,
+        targetSchema: targetSchema,
+        targetDataSourceId: extDbId ? parseInt(extDbId) : null
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/jobs/query/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        const badge = document.getElementById('preview-badge');
+        const sqlEl = document.getElementById('preview-processed-sql');
+        const msgEl = document.getElementById('preview-verification-msg');
+
+        if (data.data) {
+          sqlEl.innerText = data.data.processedQuerySql || "N/A";
+          msgEl.innerText = `${data.data.message}\n\nExecution Plan:\n${data.data.executionPlan || 'None'}`;
+
+          if (data.data.valid) {
+            badge.innerText = "VERIFIED (Passed)";
+            badge.className = "px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold";
+            showToast("Query successfully verified!");
+          } else {
+            badge.innerText = "VERIFICATION FAILED";
+            badge.className = "px-2 py-0.5 rounded text-[10px] bg-rose-950 text-rose-400 border border-rose-800 font-bold";
+            showToast("Verification failed: check schema or syntax", true);
+          }
+        }
+      } catch (err) {
+        showToast("Error calling verify endpoint: " + err.message, true);
+      }
+    }
+
+    // 3. SAVE / UPDATE QUERY JOB
+    async function saveQueryJob() {
+      const code = document.getElementById('q-job-code').value.trim().toUpperCase();
+      const name = document.getElementById('q-job-name').value.trim();
+      const rawSql = document.getElementById('q-raw-sql').value.trim();
+      if (!code || !name || !rawSql) {
+        showToast("Job Code, Name, and Query SQL are required!", true);
+        return;
+      }
+
+      const mode = document.getElementById('q-datasource-mode').value;
+      const extDbVal = document.getElementById('q-external-db').value;
+      const isEditing = editingQueryJobId !== null;
+
+      const payload = {
+        jobCode: code,
+        jobName: name,
+        jobType: "QUERY_JOB",
+        datasourceMode: mode,
+        targetSchema: mode === 'PRIMARY_DB' ? null : document.getElementById('q-target-schema').value.trim(),
+        targetDataSourceId: (mode === 'EXTERNAL_DB' && extDbVal) ? parseInt(extDbVal, 10) : null,
+        rawQuerySql: rawSql,
+        positionalParameters: getCollectedQueryParams(),
+        queryType: document.getElementById('q-query-type').value,
+        chunkSize: parseInt(document.getElementById('q-chunk-size').value, 10) || 500,
+        timeoutSeconds: parseInt(document.getElementById('q-timeout-seconds').value, 10) || 300,
+        retryLimit: parseInt(document.getElementById('q-retry-limit').value, 10) || 0,
+        status: document.getElementById('q-status').value,
+        description: document.getElementById('q-description').value.trim(),
+        verifyBeforeSave: true,
+        strictVerification: false
+      };
+
+      const url = isEditing ? `${API_BASE}/api/v1/jobs/${editingQueryJobId}` : `${API_BASE}/api/v1/jobs`;
+      const method = isEditing ? 'PUT' : 'POST';
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(isEditing ? `Job ${code} updated successfully!` : `Job ${code} created successfully!`);
+          resetQueryForm();
+          switchTab('dashboard');
+        } else {
+          showToast(data.message || `Failed to ${isEditing ? 'update' : 'create'} job`, true);
+        }
+      } catch (e) {
+        showToast("Save error: " + e.message, true);
+      }
+    }
+
+    // 4. BEAN JOB CREATION / UPDATE
+    function toggleBeanMode() {
+      const mode = document.getElementById('b-execution-mode').value;
+      if (mode === 'INTERNAL') {
+        document.getElementById('wrapper-bean-internal').classList.remove('hidden');
+        document.getElementById('wrapper-bean-remote').classList.add('hidden');
+      } else {
+        document.getElementById('wrapper-bean-internal').classList.add('hidden');
+        document.getElementById('wrapper-bean-remote').classList.remove('hidden');
+      }
+    }
+
+    async function saveBeanJob() {
+      const code = document.getElementById('b-job-code').value.trim().toUpperCase();
+      const name = document.getElementById('b-job-name').value.trim();
+      const mode = document.getElementById('b-execution-mode').value;
+
+      if (!code || !name) {
+        showToast("Job Code and Job Name are required!", true);
+        return;
+      }
+
+      let paramsObj = {};
+      const rawJson = document.getElementById('b-params-json').value.trim();
+      if (rawJson) {
+        try {
+          const parsed = JSON.parse(rawJson);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            showToast("Default Parameters must be a JSON object", true);
+            return;
+          }
+          paramsObj = parsed;
+        } catch(e) {
+          showToast("Invalid JSON in Parameters", true);
+          return;
+        }
+      }
+
+      const isEditing = editingBeanJobId !== null;
+      const payload = {
+        jobCode: code,
+        jobName: name,
+        jobType: "BEAN_JOB",
+        executionMode: mode,
+        targetEndpoint: document.getElementById('b-target-endpoint').value.trim(),
+        httpMethod: document.getElementById('b-http-method').value,
+        beanName: document.getElementById('b-bean-name').value.trim(),
+        methodName: document.getElementById('b-method-name').value.trim(),
+        defaultParameters: paramsObj,
+        timeoutSeconds: parseInt(document.getElementById('b-timeout-seconds').value, 10) || 300,
+        retryLimit: parseInt(document.getElementById('b-retry-limit').value, 10) || 0,
+        status: document.getElementById('b-status').value,
+        description: document.getElementById('b-description').value.trim()
+      };
+
+      const url = isEditing ? `${API_BASE}/api/v1/jobs/${editingBeanJobId}` : `${API_BASE}/api/v1/jobs`;
+      const method = isEditing ? 'PUT' : 'POST';
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(isEditing ? `Bean Job ${code} updated successfully!` : `Bean Job ${code} saved successfully!`);
+          resetBeanForm();
+          switchTab('dashboard');
+        } else {
+          showToast(data.message || `Failed to ${isEditing ? 'update' : 'create'} Bean job`, true);
+        }
+      } catch (e) {
+        showToast("Save error: " + e.message, true);
+      }
+    }
+
+    // EDIT EXISTING JOB (QUERY_JOB OR BEAN_JOB)
+    async function editJob(id) {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/jobs/${id}`);
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.data) {
+          showToast(data.message || "Unable to load job details for editing", true);
+          return;
+        }
+
+        const job = data.data;
+        if (job.jobType === 'QUERY_JOB') {
+          resetQueryForm();
+          await loadDataSourcesDropdown();
+
+          editingQueryJobId = job.id;
+          document.getElementById('q-form-title').innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-amber-400"></i> Edit Query Job: <span class="text-sky-400 font-mono">${escapeHtml(job.jobCode)}</span>`;
+          document.getElementById('q-form-subtitle').innerText = 'Update SQL query, positional parameters (?1, ?2...), target schema, or status and save changes.';
+          document.getElementById('q-save-btn-text').innerText = 'Update Query Job';
+          document.getElementById('q-cancel-edit-btn').classList.remove('hidden');
+
+          document.getElementById('q-job-code').value = job.jobCode || '';
+          document.getElementById('q-job-name').value = job.jobName || '';
+          document.getElementById('q-datasource-mode').value = job.datasourceMode || 'PRIMARY_DB';
+          toggleDatasourceOptions();
+          document.getElementById('q-target-schema').value = job.targetSchema || '';
+          document.getElementById('q-external-db').value = job.targetDataSourceId ? String(job.targetDataSourceId) : '';
+          document.getElementById('q-raw-sql').value = job.rawQuerySql || job.processedQuerySql || '';
+          document.getElementById('q-query-type').value = job.queryType || 'BATCH_UPDATE';
+          document.getElementById('q-status').value = (job.status || 'ACTIVE').toUpperCase();
+          document.getElementById('q-chunk-size').value = job.chunkSize != null ? String(job.chunkSize) : '500';
+          document.getElementById('q-timeout-seconds').value = job.timeoutSeconds != null ? String(job.timeoutSeconds) : '300';
+          document.getElementById('q-retry-limit').value = job.retryLimit != null ? String(job.retryLimit) : '3';
+          document.getElementById('q-description').value = job.description || '';
+
+          if (job.queryParametersInput) {
+            try {
+              const parsed = JSON.parse(job.queryParametersInput);
+              if (Array.isArray(parsed)) {
+                parsed.forEach(val => addQueryParamRow(val));
+              } else if (parsed && typeof parsed === 'object') {
+                Object.keys(parsed)
+                  .sort((a, b) => Number(a) - Number(b))
+                  .forEach(k => addQueryParamRow(parsed[k]));
+              }
+            } catch (parseErr) {
+              console.warn("Could not parse queryParametersInput", parseErr);
+            }
+          }
+
+          const badge = document.getElementById('preview-badge');
+          document.getElementById('preview-processed-sql').innerText = job.processedQuerySql || job.rawQuerySql || 'N/A';
+          document.getElementById('preview-verification-msg').innerText = job.verificationDetails || 'Saved query loaded. Click "Verify & Preview Query" to re-check against DB.';
+          if (job.isVerified) {
+            badge.innerText = 'VERIFIED (Saved)';
+            badge.className = 'px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800 font-bold';
+          } else {
+            badge.innerText = 'Not Verified';
+            badge.className = 'px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400';
+          }
+
+          switchTab('query-creator', { preserveEdit: true });
+        } else {
+          resetBeanForm();
+
+          editingBeanJobId = job.id;
+          document.getElementById('b-form-title').innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-amber-400"></i> Edit Bean Job: <span class="text-purple-400 font-mono">${escapeHtml(job.jobCode)}</span>`;
+          document.getElementById('b-form-subtitle').innerText = 'Update endpoint/bean configuration, parameters, or status and save changes.';
+          document.getElementById('b-save-btn-text').innerText = 'Update Bean Job';
+          document.getElementById('b-cancel-edit-btn').classList.remove('hidden');
+
+          document.getElementById('b-job-code').value = job.jobCode || '';
+          document.getElementById('b-job-name').value = job.jobName || '';
+          document.getElementById('b-execution-mode').value = job.executionMode || 'REMOTE_HTTP';
+          toggleBeanMode();
+          document.getElementById('b-http-method').value = job.httpMethod || 'POST';
+          document.getElementById('b-target-endpoint').value = job.targetEndpoint || '';
+          document.getElementById('b-bean-name').value = job.beanName || '';
+          document.getElementById('b-method-name').value = job.methodName || '';
+          document.getElementById('b-status').value = (job.status || 'ACTIVE').toUpperCase();
+          document.getElementById('b-timeout-seconds').value = job.timeoutSeconds != null ? String(job.timeoutSeconds) : '300';
+          document.getElementById('b-retry-limit').value = job.retryLimit != null ? String(job.retryLimit) : '3';
+          document.getElementById('b-description').value = job.description || '';
+          const params = job.defaultParameters && Object.keys(job.defaultParameters).length > 0
+            ? JSON.stringify(job.defaultParameters, null, 2)
+            : '';
+          document.getElementById('b-params-json').value = params;
+
+          switchTab('bean-creator', { preserveEdit: true });
+        }
+      } catch (e) {
+        showToast("Error loading job for edit: " + e.message, true);
+      }
+    }
+
+    // 5. LOAD ALL JOBS (DASHBOARD)
+    async function loadJobs() {
+      const query = document.getElementById('search-jobs').value;
+      const type = document.getElementById('filter-job-type').value;
+
+      let url = `${API_BASE}/api/v1/jobs?size=50`;
+      if (query) url += `&search=${encodeURIComponent(query)}`;
+      if (type) url += `&jobType=${type}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const jobs = data.data ? (Array.isArray(data.data) ? data.data : (data.data.content || [])) : [];
+
+        // Update counters
+        const total = (data.data && data.data.totalElements !== undefined) ? data.data.totalElements : jobs.length;
+        document.getElementById('stat-total-jobs').innerText = total;
+        document.getElementById('stat-query-jobs').innerText = jobs.filter(j => j.jobType === 'QUERY_JOB').length;
+        document.getElementById('stat-bean-jobs').innerText = jobs.filter(j => j.jobType === 'BEAN_JOB').length;
+        document.getElementById('stat-active-schedules').innerText = jobs.filter(j => j.schedule && j.schedule.isEnabled).length;
+
+        const tbody = document.getElementById('jobs-table-body');
+        if (jobs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">No batch jobs configured yet. Create one!</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = jobs.map(j => {
+          const typeBadge = j.jobType === 'QUERY_JOB' 
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-950 text-emerald-400 border border-emerald-800">QUERY_JOB</span>`
+            : `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-950 text-purple-400 border border-purple-800">BEAN_JOB</span>`;
+
+          const verifyBadge = j.isVerified 
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-950 text-emerald-400 flex items-center gap-1 w-max"><i data-lucide="check" class="w-3 h-3"></i> Verified</span>`
+            : `<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 text-slate-400">N/A</span>`;
+
+          const schedBadge = j.schedule 
+            ? `<button onclick="openScheduleModal(${j.id}, '${escapeHtml(j.schedule.cronExpression)}', ${Boolean(j.schedule.isEnabled)})" class="px-2 py-0.5 rounded text-[10px] font-mono ${j.schedule.isEnabled ? 'bg-amber-950 text-amber-400 border border-amber-800' : 'bg-slate-800 text-slate-500'}">
+                 ${escapeHtml(j.schedule.cronExpression)} (${j.schedule.isEnabled ? 'ON' : 'OFF'})
+               </button>`
+            : `<button onclick="openScheduleModal(${j.id}, '', false)" class="text-xs text-sky-400 hover:underline">+ Schedule</button>`;
+
+          const target = j.jobType === 'QUERY_JOB'
+            ? `<span class="font-mono text-slate-300">${escapeHtml(j.targetSchema || 'default_schema')}</span>`
+            : `<span class="font-mono text-slate-400 truncate max-w-xs block">${escapeHtml(j.targetEndpoint || j.beanName || '')}</span>`;
+
+          return `
+            <tr class="hover:bg-slate-900/60 transition">
+              <td class="py-3 px-4">
+                <div class="font-bold text-white">${escapeHtml(j.jobCode)}</div>
+                <div class="text-[11px] text-slate-400">${escapeHtml(j.jobName)}</div>
+              </td>
+              <td class="py-3 px-4">${typeBadge}</td>
+              <td class="py-3 px-4">${target}</td>
+              <td class="py-3 px-4">${verifyBadge}</td>
+              <td class="py-3 px-4">${schedBadge}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded text-[10px] font-medium ${j.status === 'ACTIVE' ? 'bg-emerald-950 text-emerald-400' : 'bg-slate-800 text-slate-400'}">
+                  ${escapeHtml(j.status)}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                <button onclick="triggerJobNow(${j.id})" title="Run Now" class="p-1.5 bg-sky-600/20 hover:bg-sky-600 text-sky-400 hover:text-white rounded-md transition">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="editJob(${j.id})" title="Edit Job" class="p-1.5 bg-amber-600/20 hover:bg-amber-600 text-amber-400 hover:text-white rounded-md transition">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="deleteJob(${j.id})" title="Delete" class="p-1.5 bg-rose-600/20 hover:bg-rose-600 text-rose-400 hover:text-white rounded-md transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        lucide.createIcons();
+      } catch (e) {
+        console.error("Error loading jobs", e);
+      }
+    }
+
+    // TRIGGER RUN NOW
+    async function triggerJobNow(jobId) {
+      try {
+        showToast("Triggering Job execution...");
+        const res = await fetch(`${API_BASE}/api/v1/executions/trigger/${jobId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ triggeredBy: "UI_ADMIN" })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`Execution finished with status: ${data.data.status}`);
+          switchTab('executions');
+        } else {
+          showToast("Execution failed: " + data.message, true);
+        }
+      } catch (e) {
+        showToast("Trigger error: " + e.message, true);
+      }
+    }
+
+    // DELETE JOB
+    async function deleteJob(id) {
+      if (!confirm("Are you sure you want to delete this job?")) return;
+      try {
+        await fetch(`${API_BASE}/api/v1/jobs/${id}`, { method: 'DELETE' });
+        showToast("Job deleted");
+        loadJobs();
+      } catch (e) {
+        showToast("Delete failed", true);
+      }
+    }
+
+    // 6. EXECUTION HISTORY
+    async function loadExecutions() {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/executions?size=50`);
+        const data = await res.json();
+        const execs = data.data ? data.data.content : [];
+
+        const tbody = document.getElementById('executions-table-body');
+        if (execs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500">No execution runs recorded yet.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = execs.map(e => {
+          let statusBadge = '';
+          if (e.status === 'COMPLETED') statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">COMPLETED</span>`;
+          else if (e.status === 'RUNNING') statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-950 text-sky-400 border border-sky-800 animate-pulse">RUNNING</span>`;
+          else statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-400 border border-rose-800">FAILED</span>`;
+
+          return `
+            <tr class="hover:bg-slate-900/60 transition">
+              <td class="py-3 px-4 font-mono font-bold text-sky-400">${e.executionId}</td>
+              <td class="py-3 px-4 font-semibold text-white">${e.jobCode}</td>
+              <td class="py-3 px-4 text-slate-400">${e.triggerType}</td>
+              <td class="py-3 px-4">${statusBadge}</td>
+              <td class="py-3 px-4 font-mono">${e.durationMs ? e.durationMs + ' ms' : '-'}</td>
+              <td class="py-3 px-4 text-slate-400">${e.executedBy}</td>
+              <td class="py-3 px-4 text-slate-400">${e.startTime ? e.startTime.replace('T', ' ').substring(0, 19) : '-'}</td>
+              <td class="py-3 px-4 text-right">
+                <button onclick="viewExecutionDetails('${e.executionId}')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs transition">
+                  Details
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+        lucide.createIcons();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function viewExecutionDetails(executionId) {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/executions/${executionId}`);
+        const data = await res.json();
+        const e = data.data;
+
+        document.getElementById('exec-modal-title').innerText = `Execution: ${e.executionId} (${e.jobCode})`;
+        const container = document.getElementById('exec-detail-content');
+
+        let stepsHtml = '';
+        if (e.steps && e.steps.length > 0) {
+          stepsHtml = `
+            <div>
+              <h4 class="font-bold text-white mb-2">Step Execution Metrics:</h4>
+              <div class="space-y-2">
+                ${e.steps.map(s => `
+                  <div class="p-3 bg-slate-900 border border-slate-800 rounded-lg">
+                    <div class="flex justify-between items-center mb-1">
+                      <span class="font-bold text-slate-200">${s.stepName}</span>
+                      <span class="px-1.5 py-0.5 rounded text-[10px] ${s.status === 'COMPLETED' ? 'bg-emerald-950 text-emerald-400' : 'bg-rose-950 text-rose-400'}">${s.status}</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2 text-[11px] text-slate-400 font-mono mt-2">
+                      <div>Read Count: <span class="text-white font-bold">${s.readCount}</span></div>
+                      <div>Write Count: <span class="text-emerald-400 font-bold">${s.writeCount}</span></div>
+                      <div>Filter Count: <span class="text-amber-400 font-bold">${s.filterCount}</span></div>
+                      <div>Skip Count: <span class="text-rose-400 font-bold">${s.skipCount}</span></div>
+                    </div>
+                    ${s.errorDetails ? `<div class="mt-2 text-rose-400 font-mono text-[11px] bg-rose-950/40 p-2 rounded">${s.errorDetails}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        container.innerHTML = `
+          <div class="grid grid-cols-3 gap-2 bg-slate-900 p-3 rounded-lg border border-slate-800 font-mono text-[11px]">
+            <div>Status: <span class="font-bold ${e.status === 'COMPLETED' ? 'text-emerald-400' : 'text-rose-400'}">${e.status}</span></div>
+            <div>Duration: <span class="text-white">${e.durationMs} ms</span></div>
+            <div>Exit Code: <span class="text-white">${e.exitCode}</span></div>
+          </div>
+          <div>
+            <h4 class="font-bold text-white mb-1">Exit Message:</h4>
+            <div class="p-2.5 bg-slate-900 rounded border border-slate-800 font-mono text-slate-300 text-[11px]">${e.exitMessage || 'None'}</div>
+          </div>
+          <div>
+            <h4 class="font-bold text-white mb-1">Runtime Parameters:</h4>
+            <pre class="p-2.5 bg-slate-900 rounded border border-slate-800 font-mono text-sky-400 text-[11px]">${e.runtimeParameters || '{}'}</pre>
+          </div>
+          ${stepsHtml}
+        `;
+
+        document.getElementById('modal-exec-detail').classList.remove('hidden');
+      } catch (err) {
+        showToast("Error loading details: " + err.message, true);
+      }
+    }
+
+    // 7. SCHEDULE MODAL
+    function openScheduleModal(jobId, currentCron, isEnabled) {
+      document.getElementById('sched-job-id').value = jobId;
+      document.getElementById('sched-cron').value = currentCron || '0 0 2 * * ?';
+      document.getElementById('sched-enabled').checked = isEnabled;
+      document.getElementById('modal-schedule').classList.remove('hidden');
+    }
+
+    function setPresetCron(cron) {
+      document.getElementById('sched-cron').value = cron;
+    }
+
+    async function submitSchedule() {
+      const jobId = document.getElementById('sched-job-id').value;
+      const cron = document.getElementById('sched-cron').value.trim();
+      const tz = document.getElementById('sched-timezone').value;
+      const enabled = document.getElementById('sched-enabled').checked;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/schedules/job/${jobId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cronExpression: cron, timeZone: tz, isEnabled: enabled })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast("Schedule updated successfully!");
+          closeModal('modal-schedule');
+          loadJobs();
+        } else {
+          showToast(data.message, true);
+        }
+      } catch (e) {
+        showToast("Error saving schedule: " + e.message, true);
+      }
+    }
+
+    // 8. MULTI-DB DATASOURCES
+    async function loadDataSources() {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/datasources`);
+        const data = await res.json();
+        const list = data.data || [];
+        const container = document.getElementById('datasources-cards-container');
+
+        if (list.length === 0) {
+          container.innerHTML = `<div class="col-span-3 text-center py-8 text-slate-500">No external databases registered yet. Click 'Add Database' to link another microservice DB.</div>`;
+          return;
+        }
+
+        container.innerHTML = list.map(ds => `
+          <div class="glass p-4 rounded-xl border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-white text-sm">${ds.dsCode}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 font-mono">${ds.driverClassName.includes('postgres') ? 'PostgreSQL' : 'MySQL'}</span>
+            </div>
+            <p class="text-xs text-slate-400">${ds.dsName}</p>
+            <div class="text-[11px] font-mono text-slate-400 break-all bg-slate-900/60 p-2 rounded">${ds.jdbcUrl}</div>
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
+              <button onclick="testDatasourceConnection(${ds.id})" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded flex items-center gap-1 transition">
+                <i data-lucide="zap" class="w-3 h-3 text-amber-400"></i> Test Connection
+              </button>
+              <button onclick="deleteDatasource(${ds.id})" class="text-rose-400 hover:text-rose-300 text-xs">Delete</button>
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function loadDataSourcesDropdown() {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/datasources`);
+        const data = await res.json();
+        const list = data.data || [];
+        const select = document.getElementById('q-external-db');
+        select.innerHTML = '<option value="">-- Select Registered External DB --</option>' + 
+          list.map(ds => `<option value="${ds.id}">${ds.dsCode} (${ds.dsName})</option>`).join('');
+      } catch (e) {}
+    }
+
+    function openNewDatasourceModal() {
+      document.getElementById('modal-new-ds').classList.remove('hidden');
+    }
+
+    async function saveDatasource() {
+      const code = document.getElementById('ds-code').value.trim();
+      const name = document.getElementById('ds-name').value.trim();
+      const url = document.getElementById('ds-url').value.trim();
+      const user = document.getElementById('ds-user').value.trim();
+      const pass = document.getElementById('ds-pass').value.trim();
+      const driver = document.getElementById('ds-driver').value;
+      const schema = document.getElementById('ds-schema').value.trim();
+
+      if (!code || !name || !url || !user || !pass) {
+        showToast("All fields are required!", true);
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/datasources`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dsCode: code, dsName: name, jdbcUrl: url, username: user, password: pass,
+            driverClassName: driver, defaultSchema: schema
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast("DataSource registered successfully!");
+          closeModal('modal-new-ds');
+          loadDataSources();
+          loadDataSourcesDropdown();
+        } else {
+          showToast(data.message, true);
+        }
+      } catch (e) {
+        showToast("Error: " + e.message, true);
+      }
+    }
+
+    async function testDatasourceConnection(id) {
+      showToast("Testing connectivity...");
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/datasources/${id}/test-connection`, { method: 'POST' });
+        const data = await res.json();
+        if (data.data) {
+          showToast("Connection Successful! Database reached.", false);
+        } else {
+          showToast("Connection Failed! Check credentials / network.", true);
+        }
+      } catch (e) {
+        showToast("Test failed: " + e.message, true);
+      }
+    }
+
+    async function deleteDatasource(id) {
+      if (!confirm("Are you sure?")) return;
+      await fetch(`${API_BASE}/api/v1/datasources/${id}`, { method: 'DELETE' });
+      showToast("DataSource removed");
+      loadDataSources();
+      loadDataSourcesDropdown();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+  </script>
+</body>
+</html>

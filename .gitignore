@@ -1,0 +1,61 @@
+# Maven / Build outputs
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+!**/mvnw
+!**/.mvn/wrapper/maven-wrapper.jar
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+out/
+hs_err_pid*
+replay_pid*
+
+# Logs, runtime & environment secrets
+logs/
+*.log
+.env
+.env.*
+!.env.example
+application-local.*
+application-secret.*
+
+### STS / Eclipse ###
+.metadata/
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+nbproject/private/
+nbbuild/
+dist/
+nbdist/
+.nb-gradle/
+.built-jar-path
+
+### VS Code ###
+.vscode/
+
+# Node / Dashboard tooling
+node_modules/
+npm-debug.log*
+
+# OS, temp & archives
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
+*.7z
+*.zip
