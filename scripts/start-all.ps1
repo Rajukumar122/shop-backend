@@ -1,4 +1,4 @@
-﻿# Start all Shop Backend microservices in dependency waves
+# Start all Shop Backend microservices in dependency waves
 param(
   [int]$PortWaitSeconds = 45
 )
