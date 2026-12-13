@@ -7,6 +7,9 @@ on:
     branches: [ main, master, develop ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-and-test:
     name: Build & Test (${{ matrix.service }})
@@ -47,3 +50,33 @@ jobs:
             !${{ matrix.service }}/target/*.jar.original
           if-no-files-found: error
           retention-days: 14
+
+  release-jars:
+    name: Publish All JARs to GitHub Release
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all service JAR artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          pattern: '*-jar'
+          merge-multiple: true
+
+      - name: Bundle all JARs into shop-backend-jars.zip
+        run: |
+          cd dist-artifacts
+          zip -r ../shop-backend-jars.zip *.jar
+          ls -lh ../shop-backend-jars.zip .
+
+      - name: Publish to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Shop Backend Latest Build
+          body: "Automated build of all 6 Shop Backend microservice JARs (`api-gateway`, `auth-microservice`, `product-microservice`, `user-microservice`, `billing-microservice`, `batch-service`)."
+          make_latest: true
+          files: |
+            shop-backend-jars.zip
+            dist-artifacts/*.jar
